@@ -1199,6 +1199,7 @@ struct rtw_chip_info {
 	const struct rtw_fwcd_segs *fwcd_segs;
 
 	u8 usb_tx_agg_desc_num;
+	bool old_datarate_fb_limit;
 
 	u8 default_1ss_tx_path;
 
