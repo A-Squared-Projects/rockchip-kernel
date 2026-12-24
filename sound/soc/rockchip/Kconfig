@@ -1,15 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
-config SND_SOC_ROCKCHIP
-	tristate "ASoC support for Rockchip"
+menu "Rockchip"
 	depends on COMPILE_TEST || ARCH_ROCKCHIP
-	help
-	  Say Y or M if you want to add support for codecs attached to
-	  the Rockchip SoCs' Audio interfaces. You will also need to
-	  select the audio interfaces to support below.
+	depends on HAVE_CLK
+
+# rockchip_utils, for the drivers that call it
+config SND_SOC_ROCKCHIP
+	tristate
 
 config SND_SOC_ROCKCHIP_ASRC
 	tristate "Rockchip Asynchronous Sampling Rate Converter Driver"
-	depends on SND_SOC_ROCKCHIP
 	help
 	  Say Y or M if you want to add support for ASRC driver for
 	  Rockchip.
@@ -19,7 +18,6 @@ config SND_SOC_ROCKCHIP_DLP
 
 config SND_SOC_ROCKCHIP_DLP_PCM
 	tristate "Rockchip Digital Loopback PCM Driver"
-	depends on SND_SOC_ROCKCHIP
 	select SND_SOC_ROCKCHIP_DLP
 	help
 	  Say Y or M if you want to add support for DLP driver for
@@ -27,13 +25,13 @@ config SND_SOC_ROCKCHIP_DLP_PCM
 
 config SND_SOC_ROCKCHIP_DUMMY_DAI
 	tristate "Rockchip Dummy DAI Driver"
-	depends on SND_SOC_ROCKCHIP
 	help
 	  Say Y or M if you want to add support for DUMMY DAI driver.
 
 config SND_SOC_ROCKCHIP_I2S
 	tristate "Rockchip I2S Device Driver"
-	depends on HAVE_CLK && SND_SOC_ROCKCHIP
+	select REGMAP_MMIO
+	select SND_SOC_ROCKCHIP
 	select SND_SOC_GENERIC_DMAENGINE_PCM
 	help
 	  Say Y or M if you want to add support for I2S driver for
@@ -42,7 +40,8 @@ config SND_SOC_ROCKCHIP_I2S
 
 config SND_SOC_ROCKCHIP_I2S_TDM
 	tristate "Rockchip I2S/TDM Device Driver"
-	depends on HAVE_CLK && SND_SOC_ROCKCHIP
+	select REGMAP_MMIO
+	select SND_SOC_ROCKCHIP
 	select SND_SOC_GENERIC_DMAENGINE_PCM
 	select SND_SOC_ROCKCHIP_TRCM
 	help
@@ -60,7 +59,6 @@ config SND_SOC_ROCKCHIP_I2S_TDM_MULTI_LANES
 
 config SND_SOC_ROCKCHIP_MULTI_DAIS
 	tristate "Rockchip Multi-DAIS Device Driver"
-	depends on HAVE_CLK && SND_SOC_ROCKCHIP
 	select SND_SOC_ROCKCHIP_DLP
 	help
 	  Say Y or M if you want to add support for Multi-dais driver for
@@ -68,7 +66,7 @@ config SND_SOC_ROCKCHIP_MULTI_DAIS
 
 config SND_SOC_ROCKCHIP_PDM
 	tristate "Rockchip PDM Controller Driver"
-	depends on HAVE_CLK && SND_SOC_ROCKCHIP
+	select REGMAP_MMIO
 	select SND_SOC_GENERIC_DMAENGINE_PCM
 	select RATIONAL
 	help
@@ -78,7 +76,6 @@ config SND_SOC_ROCKCHIP_PDM
 
 config SND_SOC_ROCKCHIP_PDM_V2
 	tristate "Rockchip PDM Version 2 Controller Driver"
-	depends on HAVE_CLK && SND_SOC_ROCKCHIP
 	select SND_SOC_GENERIC_DMAENGINE_PCM
 	select RATIONAL
 	help
@@ -89,7 +86,7 @@ config SND_SOC_ROCKCHIP_PDM_V2
 
 config SND_SOC_ROCKCHIP_SAI
 	tristate "Rockchip SAI Controller Driver"
-	depends on HAVE_CLK && SND_SOC_ROCKCHIP
+	select SND_SOC_ROCKCHIP
 	select SND_SOC_GENERIC_DMAENGINE_PCM
 	help
 	  Say Y or M if you want to add support for the Rockchip Serial Audio
@@ -105,7 +102,7 @@ config SND_SOC_ROCKCHIP_SAI_VERBOSE
 
 config SND_SOC_ROCKCHIP_SPDIF
 	tristate "Rockchip SPDIF Device Driver"
-	depends on HAVE_CLK && SND_SOC_ROCKCHIP
+	select REGMAP_MMIO
 	select SND_PCM_IEC958
 	select SND_SOC_GENERIC_DMAENGINE_PCM
 	help
@@ -114,7 +111,6 @@ config SND_SOC_ROCKCHIP_SPDIF
 
 config SND_SOC_ROCKCHIP_SPDIFRX
 	tristate "Rockchip SPDIFRX Device Driver"
-	depends on HAVE_CLK && SND_SOC_ROCKCHIP
 	select SND_SOC_GENERIC_DMAENGINE_PCM
 	help
 	  Say Y or M if you want to add support for SPDIFRX driver for
@@ -122,20 +118,18 @@ config SND_SOC_ROCKCHIP_SPDIFRX
 
 config SND_SOC_ROCKCHIP_TRCM
 	tristate "Rockchip TRCM Pcm Driver"
-	depends on SND_SOC_ROCKCHIP
 	help
 	  Say Y or M if you want to add support for TRCM driver.
 
 config SND_SOC_ROCKCHIP_VAD
 	tristate "Rockchip Voice Activity Detection Driver"
-	depends on HAVE_CLK && SND_SOC_ROCKCHIP
 	help
 	  Say Y or M if you want to add support for VAD driver for
 	  Rockchip VAD device.
 
 config SND_SOC_ROCKCHIP_MAX98090
 	tristate "ASoC support for Rockchip boards using a MAX98090 codec"
-	depends on SND_SOC_ROCKCHIP && I2C && GPIOLIB && HAVE_CLK
+	depends on I2C && GPIOLIB
 	select SND_SOC_ROCKCHIP_I2S
 	select SND_SOC_MAX98090
 	select SND_SOC_TS3A227E
@@ -146,14 +140,14 @@ config SND_SOC_ROCKCHIP_MAX98090
 
 config SND_SOC_ROCKCHIP_MULTICODECS
 	tristate "ASoC support for Rockchip multicodecs"
-	depends on SND_SOC_ROCKCHIP && HAVE_CLK && INPUT && EXTCON
+	depends on INPUT && EXTCON
 	help
 	  Say Y or M here if you want to add support for SoC audio on Rockchip
 	  boards using multicodecs, such as RK3308 boards.
 
 config SND_SOC_ROCKCHIP_RT5645
 	tristate "ASoC support for Rockchip boards using a RT5645/RT5650 codec"
-	depends on SND_SOC_ROCKCHIP && I2C && GPIOLIB && HAVE_CLK
+	depends on I2C && GPIOLIB
 	select SND_SOC_ROCKCHIP_I2S
 	select SND_SOC_RT5645
 	help
@@ -162,7 +156,6 @@ config SND_SOC_ROCKCHIP_RT5645
 
 config SND_SOC_ROCKCHIP_HDMI
 	tristate "ASoC support for Rockchip HDMI audio"
-	depends on SND_SOC_ROCKCHIP && HAVE_CLK
 	select SND_SOC_HDMI_CODEC
 	help
 	  Say Y or M here if you want to add support for SoC audio on Rockchip
@@ -170,7 +163,7 @@ config SND_SOC_ROCKCHIP_HDMI
 
 config SND_SOC_RK3288_HDMI_ANALOG
 	tristate "ASoC support multiple codecs for Rockchip RK3288 boards"
-	depends on SND_SOC_ROCKCHIP && I2C && GPIOLIB && HAVE_CLK
+	depends on I2C && GPIOLIB
 	select SND_SOC_ROCKCHIP_I2S
 	select SND_SOC_HDMI_CODEC
 	select SND_SOC_ES8328_I2C
@@ -182,7 +175,7 @@ config SND_SOC_RK3288_HDMI_ANALOG
 
 config SND_SOC_RK3399_GRU_SOUND
 	tristate "ASoC support multiple codecs for Rockchip RK3399 GRU boards"
-	depends on SND_SOC_ROCKCHIP && I2C && GPIOLIB && HAVE_CLK && SPI
+	depends on I2C && GPIOLIB && SPI
 	select SND_SOC_ROCKCHIP_I2S
 	select SND_SOC_MAX98357A
 	select SND_SOC_RT5514
@@ -193,3 +186,5 @@ config SND_SOC_RK3399_GRU_SOUND
 	help
 	  Say Y or M here if you want to add support multiple codecs for SoC
 	  audio on Rockchip RK3399 GRU boards.
+
+endmenu
