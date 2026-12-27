@@ -25,6 +25,9 @@ properties:
     description: >
       power supply for the device
 
+  startup-delay-us:
+    description: Time from enabling the amplifier until it passes sound.
+
   sound-name-prefix: true
 
 required:

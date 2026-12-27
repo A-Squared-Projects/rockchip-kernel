@@ -85,6 +85,7 @@ struct simple_amp_data {
 struct simple_amp {
 	const struct simple_amp_data *data;
 	struct gpio_desc *gpiod_enable;
+	u32 startup_delay_us;
 	struct simple_amp_single mute;
 	struct simple_amp_single bypass;
 	struct simple_amp_multi gain;
@@ -110,6 +111,8 @@ static int simple_amp_power_event(struct snd_soc_dapm_widget *w,
 	}
 
 	gpiod_set_value_cansleep(simple_amp->gpiod_enable, val);
+	if (val && simple_amp->startup_delay_us)
+		fsleep(simple_amp->startup_delay_us);
 
 	return 0;
 }
