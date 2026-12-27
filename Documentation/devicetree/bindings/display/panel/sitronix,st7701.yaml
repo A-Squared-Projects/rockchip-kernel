@@ -28,6 +28,7 @@ properties:
           - anbernic,rg28xx-panel
           - densitron,dmt028vghmcmi-1a
           - elida,kd50t048a
+          - rithum,switch-panel
           - techstar,ts8550b
           - winstar,wf40eswaa6mnn0
       - const: sitronix,st7701
@@ -49,6 +50,10 @@ properties:
       If not set, the controller is in 3-line SPI mode.
       Disallowed for DSI.
 
+  spi-cpha: true
+
+  spi-cpol: true
+
 required:
   - compatible
   - reg
@@ -66,6 +71,7 @@ allOf:
             # SPI connected panels
             enum:
               - anbernic,rg28xx-panel
+              - rithum,switch-panel
     then:
       $ref: /schemas/spi/spi-peripheral-props.yaml#
 
@@ -80,6 +86,7 @@ allOf:
                 - anbernic,rg28xx-panel
                 - densitron,dmt028vghmcmi-1a
                 - elida,kd50t048a
+                - rithum,switch-panel
                 - techstar,ts8550b
     then:
       required:

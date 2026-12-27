@@ -13,6 +13,7 @@
 #include <linux/bitfield.h>
 #include <linux/gpio/consumer.h>
 #include <linux/delay.h>
+#include <linux/media-bus-format.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/regulator/consumer.h>
@@ -107,6 +108,7 @@ struct st7701_panel_desc {
 	const struct drm_display_mode *mode;
 	unsigned int lanes;
 	enum mipi_dsi_pixel_format format;
+	u32 bus_format;		/* On the RGB interface, if not RGB888 */
 	unsigned int panel_sleep_delay;
 
 	/* TFT matrix driver configuration, panel specific. */
@@ -543,6 +545,41 @@ static void wf40eswaa6mnn0_gip_sequence(struct st7701 *st7701)
 	ST7701_WRITE(st7701, MIPI_DCS_SET_ADDRESS_MODE, 0);
 }
 
+static void rithum_switch_gip_sequence(struct st7701 *st7701)
+{
+	/* The panel vendor's sequence. */
+	ST7701_WRITE(st7701, 0xE0, 0x00, 0x1B, 0x02);
+	ST7701_WRITE(st7701, 0xE1, 0x08, 0xA0, 0x00, 0x00, 0x07, 0xA0, 0x00, 0x00,
+		   0x00, 0x44, 0x44);
+	ST7701_WRITE(st7701, 0xE2, 0x11, 0x11, 0x44, 0x44, 0xED, 0xA0, 0x00, 0x00,
+		   0xEC, 0xA0, 0x00, 0x00);
+	ST7701_WRITE(st7701, 0xE3, 0x00, 0x00, 0x11, 0x11);
+	ST7701_WRITE(st7701, 0xE4, 0x44, 0x44);
+	ST7701_WRITE(st7701, 0xE5, 0x0A, 0xE9, 0xD8, 0xA0, 0x0C, 0xEB, 0xD8, 0xA0,
+		   0x0E, 0xED, 0xD8, 0xA0, 0x10, 0xEF, 0xD8, 0xA0);
+	ST7701_WRITE(st7701, 0xE6, 0x00, 0x00, 0x11, 0x11);
+	ST7701_WRITE(st7701, 0xE7, 0x44, 0x44);
+	ST7701_WRITE(st7701, 0xE8, 0x09, 0xE8, 0xD8, 0xA0, 0x0B, 0xEA, 0xD8, 0xA0,
+		   0x0D, 0xEC, 0xD8, 0xA0, 0x0F, 0xEE, 0xD8, 0xA0);
+	ST7701_WRITE(st7701, 0xEB, 0x02, 0x00, 0xE4, 0xE4, 0x88, 0x00, 0x40);
+	ST7701_WRITE(st7701, 0xEC, 0x3C, 0x00);
+	ST7701_WRITE(st7701, 0xED, 0xAB, 0x89, 0x76, 0x54, 0x02, 0xFF, 0xFF, 0xFF,
+		   0xFF, 0xFF, 0xFF, 0x20, 0x45, 0x67, 0x98, 0xBA);
+
+	/* Porches and line length that differ from the mode's. */
+	st7701_switch_cmd_bkx(st7701, true, 0);
+	ST7701_WRITE(st7701, 0xC1, 0x0D, 0x02);
+	ST7701_WRITE(st7701, 0xC2, 0x31, 0x05);
+
+	st7701_switch_cmd_bkx(st7701, true, 3);
+	ST7701_WRITE(st7701, 0xE5, 0xE4);
+	msleep(10);
+
+	st7701_switch_cmd_bkx(st7701, false, 0);
+	ST7701_WRITE(st7701, MIPI_DCS_SET_ADDRESS_MODE, 0x00);
+	ST7701_WRITE(st7701, MIPI_DCS_SET_PIXEL_FORMAT, 0x66);
+}
+
 static int st7701_prepare(struct drm_panel *panel)
 {
 	struct st7701 *st7701 = panel_to_st7701(panel);
@@ -634,6 +671,9 @@ static int st7701_get_modes(struct drm_panel *panel,
 
 	connector->display_info.width_mm = desc_mode->width_mm;
 	connector->display_info.height_mm = desc_mode->height_mm;
+	if (st7701->desc->bus_format)
+		drm_display_info_set_bus_formats(&connector->display_info,
+						 &st7701->desc->bus_format, 1);
 
 	/*
 	 * TODO: Remove once all drm drivers call
@@ -1259,6 +1299,54 @@ static const struct st7701_panel_desc wf40eswaa6mnn0_desc = {
 	.gip_sequence = wf40eswaa6mnn0_gip_sequence,
 };
 
+static const struct drm_display_mode rithum_switch_mode = {
+	.clock		= 32000,
+
+	.hdisplay	= 480,
+	.hsync_start	= 480 + 75,
+	.hsync_end	= 480 + 75 + 8,
+	.htotal		= 480 + 75 + 8 + 75,
+
+	.vdisplay	= 480,
+	.vsync_start	= 480 + 15,
+	.vsync_end	= 480 + 15 + 5,
+	.vtotal		= 480 + 15 + 5 + 15,
+
+	.width_mm	= 72,
+	.height_mm	= 70,
+
+	.flags		= DRM_MODE_FLAG_NHSYNC | DRM_MODE_FLAG_NVSYNC,
+
+	.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
+};
+
+static const struct st7701_panel_desc rithum_switch_desc = {
+	.mode = &rithum_switch_mode,
+	.bus_format = MEDIA_BUS_FMT_RGB666_1X18,
+
+	.pv_gamma = {
+		0x00, 0x11, 0x18, 0x0e, 0x11, 0x06, 0x07, 0x08,
+		0x07, 0x22, 0x04, 0x12, 0x0f, 0xaa, 0x31, 0x18,
+	},
+	.nv_gamma = {
+		0x00, 0x11, 0x19, 0x0e, 0x12, 0x07, 0x08, 0x08,
+		0x08, 0x22, 0x04, 0x11, 0x11, 0xa9, 0x32, 0x18,
+	},
+	.nlinv = 1,
+	.vop_uv = 4737500,
+	.vcom_uv = 725000,
+	.vgh_mv = 15000,
+	.vgl_mv = -10170,
+	.avdd_mv = 6600,
+	.avcl_mv = -4600,
+	.gamma_op_bias = OP_BIAS_MIDDLE,
+	.input_op_bias = OP_BIAS_MIN,
+	.output_op_bias = OP_BIAS_MIN,
+	.t2d_ns = 1600,
+	.t3d_ns = 10400,
+	.gip_sequence = rithum_switch_gip_sequence,
+};
+
 static void st7701_cleanup(void *data)
 {
 	struct st7701 *st7701 = (struct st7701 *)data;
@@ -1396,12 +1484,14 @@ MODULE_DEVICE_TABLE(of, st7701_dsi_of_match);
 
 static const struct of_device_id st7701_spi_of_match[] = {
 	{ .compatible = "anbernic,rg28xx-panel", .data = &rg28xx_desc },
+	{ .compatible = "rithum,switch-panel", .data = &rithum_switch_desc },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, st7701_spi_of_match);
 
 static const struct spi_device_id st7701_spi_ids[] = {
 	{ "rg28xx-panel" },
+	{ "switch-panel" },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(spi, st7701_spi_ids);
