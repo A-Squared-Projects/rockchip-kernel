@@ -28,6 +28,9 @@
 
 #define ADC_LR_GROUP_MAX		4
 
+#define GRF_SOC_CON1			0x304
+#define GRF_I2S2_8CH_SDI(sdi, grp)	((grp) << ((sdi) * 2))
+#define GRF_I2S2_8CH_SDI_WRITE_MSK	(0xff << 16)
 #define GRF_CHIP_ID			0x800
 
 enum {
@@ -46,6 +49,7 @@ struct rk3308_codec_priv {
 	struct clk *mclk_tx;
 	struct snd_soc_component *component;
 	unsigned char codec_ver;
+	u32 adc_grps_route[ADC_LR_GROUP_MAX]; /* ADC group on each I2S SDI line */
 };
 
 static struct clk_bulk_data rk3308_codec_clocks[] = {
@@ -63,6 +67,13 @@ static const DECLARE_TLV_DB_RANGE(rk3308_codec_dac_lineout_gain_tlv,
 	1, 1, TLV_DB_SCALE_ITEM(-300, 0, 0),
 	2, 2, TLV_DB_SCALE_ITEM(-150, 0, 0),
 	3, 3, TLV_DB_SCALE_ITEM(0,    0, 0),
+);
+
+static const DECLARE_TLV_DB_RANGE(rk3308_codec_adc_mic_gain_tlv,
+	0, 0, TLV_DB_SCALE_ITEM(0,    0, 0),
+	1, 1, TLV_DB_SCALE_ITEM(660,  0, 0),
+	2, 2, TLV_DB_SCALE_ITEM(1300, 0, 0),
+	3, 3, TLV_DB_SCALE_ITEM(2000, 0, 0),
 );
 
 static const char * const rk3308_codec_hpf_cutoff_text[] = {
@@ -173,6 +184,50 @@ static const struct snd_kcontrol_new rk3308_codec_controls[] = {
 			     RK3308_DAC_L_HPMIX_GAIN_SFT,
 			     RK3308_DAC_R_HPMIX_GAIN_SFT,
 			     1, 2, 0, rk3308_codec_dac_hpmix_gain_tlv),
+};
+
+/* Version A has only the 0 dB and 20 dB steps. */
+static const struct snd_kcontrol_new rk3308_codec_controls_b[] = {
+	SOC_SINGLE_TLV("MIC1 Boost Volume",
+		       RK3308_ADC_ANA_CON01(0),
+		       RK3308_ADC_CH1_MIC_GAIN_SFT,
+		       RK3308_ADC_CH1_MIC_GAIN_MAX,
+		       0, rk3308_codec_adc_mic_gain_tlv),
+	SOC_SINGLE_TLV("MIC2 Boost Volume",
+		       RK3308_ADC_ANA_CON01(0),
+		       RK3308_ADC_CH2_MIC_GAIN_SFT,
+		       RK3308_ADC_CH2_MIC_GAIN_MAX,
+		       0, rk3308_codec_adc_mic_gain_tlv),
+	SOC_SINGLE_TLV("MIC3 Boost Volume",
+		       RK3308_ADC_ANA_CON01(1),
+		       RK3308_ADC_CH1_MIC_GAIN_SFT,
+		       RK3308_ADC_CH1_MIC_GAIN_MAX,
+		       0, rk3308_codec_adc_mic_gain_tlv),
+	SOC_SINGLE_TLV("MIC4 Boost Volume",
+		       RK3308_ADC_ANA_CON01(1),
+		       RK3308_ADC_CH2_MIC_GAIN_SFT,
+		       RK3308_ADC_CH2_MIC_GAIN_MAX,
+		       0, rk3308_codec_adc_mic_gain_tlv),
+	SOC_SINGLE_TLV("MIC5 Boost Volume",
+		       RK3308_ADC_ANA_CON01(2),
+		       RK3308_ADC_CH1_MIC_GAIN_SFT,
+		       RK3308_ADC_CH1_MIC_GAIN_MAX,
+		       0, rk3308_codec_adc_mic_gain_tlv),
+	SOC_SINGLE_TLV("MIC6 Boost Volume",
+		       RK3308_ADC_ANA_CON01(2),
+		       RK3308_ADC_CH2_MIC_GAIN_SFT,
+		       RK3308_ADC_CH2_MIC_GAIN_MAX,
+		       0, rk3308_codec_adc_mic_gain_tlv),
+	SOC_SINGLE_TLV("MIC7 Boost Volume",
+		       RK3308_ADC_ANA_CON01(3),
+		       RK3308_ADC_CH1_MIC_GAIN_SFT,
+		       RK3308_ADC_CH1_MIC_GAIN_MAX,
+		       0, rk3308_codec_adc_mic_gain_tlv),
+	SOC_SINGLE_TLV("MIC8 Boost Volume",
+		       RK3308_ADC_ANA_CON01(3),
+		       RK3308_ADC_CH2_MIC_GAIN_SFT,
+		       RK3308_ADC_CH2_MIC_GAIN_MAX,
+		       0, rk3308_codec_adc_mic_gain_tlv),
 };
 
 static int rk3308_codec_pop_sound_set(struct snd_soc_dapm_widget *w,
@@ -479,6 +534,46 @@ static const struct snd_soc_dapm_route rk3308_codec_dapm_routes[] = {
 	{ "LINEOUT_R", NULL, "R_LINEOUT_EN" },
 };
 
+static int rk3308_codec_lineout_pop_sound_set(struct snd_soc_dapm_widget *w,
+					      struct snd_kcontrol *kcontrol,
+					      int event)
+{
+	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
+	struct rk3308_codec_priv *rk3308 = snd_soc_component_get_drvdata(component);
+	const unsigned int mask = RK3308_DAC_LINEOUT_POP_SOUND_x_MSK << w->shift;
+
+	if (event == SND_SOC_DAPM_POST_PMU) {
+		regmap_update_bits(rk3308->regmap, RK3308_DAC_ANA_CON15, mask,
+				   RK3308_DAC_x_SEL_DC_FROM_INTERNAL << w->shift);
+		udelay(20);
+		regmap_update_bits(rk3308->regmap, RK3308_DAC_ANA_CON15, mask,
+				   RK3308_DAC_x_SEL_LINEOUT_FROM_INTERNAL << w->shift);
+	} else {
+		regmap_update_bits(rk3308->regmap, RK3308_DAC_ANA_CON15, mask,
+				   RK3308_DAC_x_SEL_DC_FROM_VCM << w->shift);
+	}
+
+	return 0;
+}
+
+static const struct snd_soc_dapm_widget rk3308_codec_dapm_widgets_b[] = {
+	SND_SOC_DAPM_OUT_DRV_E("LINEOUT_POP_SOUND_L", SND_SOC_NOPM, 0, 0, NULL, 0,
+			       rk3308_codec_lineout_pop_sound_set,
+			       SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
+	SND_SOC_DAPM_OUT_DRV_E("LINEOUT_POP_SOUND_R", SND_SOC_NOPM, 4, 0, NULL, 0,
+			       rk3308_codec_lineout_pop_sound_set,
+			       SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
+};
+
+static const struct snd_soc_dapm_route rk3308_codec_dapm_routes_b[] = {
+	{ "LINEOUT_L", NULL, "DAC_BUF_REF_L" },
+	{ "LINEOUT_R", NULL, "DAC_BUF_REF_R" },
+	{ "LINEOUT_POP_SOUND_L", NULL, "L_LINEOUT_EN" },
+	{ "LINEOUT_POP_SOUND_R", NULL, "R_LINEOUT_EN" },
+	{ "LINEOUT_L", NULL, "LINEOUT_POP_SOUND_L" },
+	{ "LINEOUT_R", NULL, "LINEOUT_POP_SOUND_R" },
+};
+
 static int rk3308_codec_set_dai_fmt(struct snd_soc_dai *codec_dai,
 				    unsigned int fmt)
 {
@@ -619,7 +714,7 @@ static int rk3308_codec_adc_dig_config(struct rk3308_codec_priv *rk3308,
 	 * grp 3 = ADC7 and ADC8
 	 */
 	u32 used_adc_grps;
-	int grp;
+	int i, grp;
 
 	switch (params_channels(params)) {
 	case 1:
@@ -654,7 +749,8 @@ static int rk3308_codec_adc_dig_config(struct rk3308_codec_priv *rk3308,
 		return -EINVAL;
 	}
 
-	for (grp = 0; grp < used_adc_grps; grp++) {
+	for (i = 0; i < used_adc_grps; i++) {
+		grp = rk3308->adc_grps_route[i];
 		regmap_update_bits(rk3308->regmap,
 				   RK3308_ADC_DIG_CON03(grp),
 				   RK3308_ADC_L_CH_BIST_MSK | RK3308_ADC_R_CH_BIST_MSK,
@@ -679,7 +775,47 @@ static int rk3308_codec_hw_params(struct snd_pcm_substream *substream,
 		rk3308_codec_adc_dig_config(rk3308, params);
 }
 
+static int rk3308_codec_mute_stream(struct snd_soc_dai *dai, int mute, int stream)
+{
+	struct rk3308_codec_priv *rk3308 = snd_soc_component_get_drvdata(dai->component);
+	int i;
+
+	if (rk3308->codec_ver != ACODEC_VERSION_B)
+		return 0;
+
+	if (!mute) {
+		/*
+		 * With everything powered up, restart the HPMIX, or the output
+		 * can start some 27dB down.
+		 */
+		regmap_clear_bits(rk3308->regmap, RK3308_DAC_ANA_CON13,
+				  RK3308_DAC_L_HPMIX_WORK | RK3308_DAC_R_HPMIX_WORK);
+		usleep_range(50, 100);
+		regmap_set_bits(rk3308->regmap, RK3308_DAC_ANA_CON13,
+				RK3308_DAC_L_HPMIX_WORK | RK3308_DAC_R_HPMIX_WORK);
+
+		/*
+		 * And restart the digital side: left running, it can take the
+		 * new stream's samples misaligned, and play noise or silence.
+		 */
+		regmap_clear_bits(rk3308->regmap, RK3308_GLB_CON, RK3308_DAC_DIG_WORK);
+		usleep_range(10000, 11000);	/* estimated value */
+		regmap_set_bits(rk3308->regmap, RK3308_GLB_CON, RK3308_DAC_DIG_WORK);
+	}
+
+	/* Step the interpolation filter's gain, 2 (loudest) to 7, to avoid a pop */
+	for (i = 2; i <= 7; i++) {
+		regmap_update_bits(rk3308->regmap, RK3308_DAC_DIG_CON04,
+				   RK3308_DAC_CIC_IF_GAIN_MSK, mute ? i : 9 - i);
+		usleep_range(200, 300);	/* estimated value */
+	}
+
+	return 0;
+}
+
 static const struct snd_soc_dai_ops rk3308_codec_dai_ops = {
+	.mute_stream = rk3308_codec_mute_stream,
+	.no_capture_mute = 1,
 	.hw_params = rk3308_codec_hw_params,
 	.set_fmt = rk3308_codec_set_dai_fmt,
 };
@@ -759,13 +895,21 @@ static int rk3308_codec_initialize(struct rk3308_codec_priv *rk3308)
 			     RK3308BS_DAC_DIG_GAIN_0DB);
 
 	/*
-	 * Unconditionally enable zero-cross detection (needed for AGC,
-	 * harmless without AGC)
+	 * Enable zero-cross detection (needed for AGC, harmless without AGC),
+	 * except on version B, where it can leave an input recording silence
 	 */
-	for (grp = 0; grp < ADC_LR_GROUP_MAX; grp++)
-		regmap_set_bits(rk3308->regmap, RK3308_ADC_ANA_CON02(grp),
-				RK3308_ADC_CH1_ZEROCROSS_DET_EN |
-				RK3308_ADC_CH2_ZEROCROSS_DET_EN);
+	if (rk3308->codec_ver != ACODEC_VERSION_B)
+		for (grp = 0; grp < ADC_LR_GROUP_MAX; grp++)
+			regmap_set_bits(rk3308->regmap, RK3308_ADC_ANA_CON02(grp),
+					RK3308_ADC_CH1_ZEROCROSS_DET_EN |
+					RK3308_ADC_CH2_ZEROCROSS_DET_EN);
+
+	if (rk3308->codec_ver == ACODEC_VERSION_B)
+		regmap_update_bits(rk3308->regmap, RK3308_DAC_ANA_CON15,
+				   RK3308_DAC_LINEOUT_POP_SOUND_L_MSK |
+				   RK3308_DAC_LINEOUT_POP_SOUND_R_MSK,
+				   RK3308_DAC_L_SEL_DC_FROM_VCM |
+				   RK3308_DAC_R_SEL_DC_FROM_VCM);
 
 	return 0;
 }
@@ -803,13 +947,33 @@ static int rk3308_codec_set_micbias_level(struct rk3308_codec_priv *rk3308)
 static int rk3308_codec_probe(struct snd_soc_component *component)
 {
 	struct rk3308_codec_priv *rk3308 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
+	int err;
 
 	rk3308->component = component;
 
 	rk3308_codec_reset(component);
 	rk3308_codec_initialize(rk3308);
 
-	return rk3308_codec_set_micbias_level(rk3308);
+	err = rk3308_codec_set_micbias_level(rk3308);
+	if (err)
+		return err;
+
+	if (rk3308->codec_ver != ACODEC_VERSION_B)
+		return 0;
+
+	err = snd_soc_add_component_controls(component, rk3308_codec_controls_b,
+					     ARRAY_SIZE(rk3308_codec_controls_b));
+	if (err)
+		return err;
+
+	err = snd_soc_dapm_new_controls(dapm, rk3308_codec_dapm_widgets_b,
+					ARRAY_SIZE(rk3308_codec_dapm_widgets_b));
+	if (err)
+		return err;
+
+	return snd_soc_dapm_add_routes(dapm, rk3308_codec_dapm_routes_b,
+				       ARRAY_SIZE(rk3308_codec_dapm_routes_b));
 }
 
 static int rk3308_codec_set_bias_level(struct snd_soc_component *component,
@@ -836,10 +1000,24 @@ static int rk3308_codec_set_bias_level(struct snd_soc_component *component,
 				RK3308_ADC_REF_EN);
 		regmap_update_bits(rk3308->regmap, RK3308_ADC_ANA_CON10(0),
 				   RK3308_ADC_CURRENT_CHARGE_MSK, 0x7f);
+		if (rk3308->codec_ver == ACODEC_VERSION_B) {
+			regmap_update_bits(rk3308->regmap, RK3308_DAC_ANA_CON14,
+					   RK3308_DAC_CURRENT_CHARGE_MSK, 1);
+			regmap_set_bits(rk3308->regmap, RK3308_DAC_ANA_CON14,
+					RK3308_DAC_VCM_LINEOUT_EN);
+			regmap_update_bits(rk3308->regmap, RK3308_DAC_ANA_CON14,
+					   RK3308_DAC_CURRENT_CHARGE_MSK, 0xf);
+		}
 		msleep(20);	/* estimated value */
 		break;
 	case SND_SOC_BIAS_OFF:
 		/* Sequence from TRM Section 8.6.4 "Power Down" */
+		if (rk3308->codec_ver == ACODEC_VERSION_B) {
+			regmap_update_bits(rk3308->regmap, RK3308_DAC_ANA_CON14,
+					   RK3308_DAC_CURRENT_CHARGE_MSK, 1);
+			regmap_clear_bits(rk3308->regmap, RK3308_DAC_ANA_CON14,
+					  RK3308_DAC_VCM_LINEOUT_EN);
+		}
 		regmap_update_bits(rk3308->regmap, RK3308_ADC_ANA_CON10(0),
 				   RK3308_ADC_CURRENT_CHARGE_MSK, 1);
 		regmap_clear_bits(rk3308->regmap, RK3308_ADC_ANA_CON10(0),
@@ -885,7 +1063,7 @@ static int rk3308_codec_get_version(struct rk3308_codec_priv *rk3308)
 		break;
 	case 0x3308:
 		rk3308->codec_ver = ACODEC_VERSION_B;
-		return dev_err_probe(rk3308->dev, -EINVAL, "Chip version B not supported\n");
+		break;
 	case 0x3308c:
 		rk3308->codec_ver = ACODEC_VERSION_C;
 		break;
@@ -895,6 +1073,37 @@ static int rk3308_codec_get_version(struct rk3308_codec_priv *rk3308)
 
 	dev_info(rk3308->dev, "Found codec version %c\n", rk3308->codec_ver);
 	return 0;
+}
+
+/* Which ADC group each SDI line of the 8-channel I2S2 receives */
+static int rk3308_codec_set_adc_route(struct rk3308_codec_priv *rk3308)
+{
+	const char *prop = "rockchip,adc-grps-route";
+	unsigned int val = GRF_I2S2_8CH_SDI_WRITE_MSK;
+	unsigned int used = 0;
+	int i, err;
+
+	for (i = 0; i < ADC_LR_GROUP_MAX; i++)
+		rk3308->adc_grps_route[i] = i;
+
+	if (!of_property_present(rk3308->dev->of_node, prop))
+		return 0;
+
+	err = of_property_read_u32_array(rk3308->dev->of_node, prop,
+					 rk3308->adc_grps_route, ADC_LR_GROUP_MAX);
+	if (err)
+		return dev_err_probe(rk3308->dev, err, "Failed to read %s\n", prop);
+
+	for (i = 0; i < ADC_LR_GROUP_MAX; i++) {
+		if (rk3308->adc_grps_route[i] >= ADC_LR_GROUP_MAX ||
+		    used & BIT(rk3308->adc_grps_route[i]))
+			return dev_err_probe(rk3308->dev, -EINVAL, "Invalid %s\n", prop);
+
+		used |= BIT(rk3308->adc_grps_route[i]);
+		val |= GRF_I2S2_8CH_SDI(i, rk3308->adc_grps_route[i]);
+	}
+
+	return regmap_write(rk3308->grf, GRF_SOC_CON1, val);
 }
 
 static int rk3308_codec_platform_probe(struct platform_device *pdev)
@@ -928,6 +1137,10 @@ static int rk3308_codec_platform_probe(struct platform_device *pdev)
 		return dev_err_probe(dev, err, "Failed to enable clocks\n");
 
 	err = rk3308_codec_get_version(rk3308);
+	if (err)
+		return err;
+
+	err = rk3308_codec_set_adc_route(rk3308);
 	if (err)
 		return err;
 

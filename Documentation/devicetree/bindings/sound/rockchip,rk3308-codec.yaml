@@ -62,6 +62,18 @@ properties:
   "#sound-dai-cells":
     const: 0
 
+  rockchip,adc-grps-route:
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    description:
+      The capture group each SDI line of the 8-channel I2S controller
+      receives. A stream of N channels uses the first N / 2 lines.
+    minItems: 4
+    maxItems: 4
+    uniqueItems: true
+    items:
+      maximum: 3
+    default: [0, 1, 2, 3]
+
   rockchip,micbias-avdd-percent:
     description: |
       Voltage setting for the MICBIAS pins expressed as a percentage of
