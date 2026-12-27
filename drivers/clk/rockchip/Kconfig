@@ -88,7 +88,7 @@ config CLK_RK3288
 
 config CLK_RK3308
 	bool "Rockchip RK3308 clock controller support"
-	depends on ARM64 || COMPILE_TEST
+	depends on ARM || ARM64 || COMPILE_TEST
 	default y
 	help
 	  Build the driver for RK3308 Clock Driver.

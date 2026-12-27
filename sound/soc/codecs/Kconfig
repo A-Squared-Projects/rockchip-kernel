@@ -1686,7 +1686,7 @@ config SND_SOC_PM4125_SDW
 
 config SND_SOC_RK3308
 	tristate "Rockchip RK3308 audio CODEC"
-	depends on ARM64 || COMPILE_TEST
+	depends on ARM || ARM64 || COMPILE_TEST
 	depends on ARCH_ROCKCHIP || COMPILE_TEST
 	select REGMAP_MMIO
 	help
