@@ -1143,6 +1143,13 @@ properties:
           - const: rikomagic,mk808
           - const: rockchip,rk3066a
 
+      - description: Rithum Switch
+        items:
+          - enum:
+              - rithum,switch
+              - rithum,switch-pro
+          - const: rockchip,rk3308
+
       - description: Rockchip Kylin
         items:
           - const: rockchip,rk3036-kylin
