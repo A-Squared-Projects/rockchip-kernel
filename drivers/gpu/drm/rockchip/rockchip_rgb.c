@@ -48,6 +48,7 @@ rockchip_rgb_encoder_atomic_check(struct drm_encoder *encoder,
 	switch (bus_format) {
 	case MEDIA_BUS_FMT_RGB666_1X18:
 		s->output_mode = ROCKCHIP_OUT_MODE_P666;
+		s->output_bpc = 6;
 		break;
 	case MEDIA_BUS_FMT_RGB565_1X16:
 		s->output_mode = ROCKCHIP_OUT_MODE_P565;
