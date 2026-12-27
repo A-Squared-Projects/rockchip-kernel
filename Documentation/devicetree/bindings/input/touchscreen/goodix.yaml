@@ -47,6 +47,12 @@ properties:
   reset-gpios:
     maxItems: 1
 
+  goodix,keep-config:
+    type: boolean
+    description:
+      The controller holds the only copy of its panel's config in its own
+      flash. The driver never writes one.
+
   AVDD28-supply:
     description: Analog power supply regulator on AVDD28 pin
 

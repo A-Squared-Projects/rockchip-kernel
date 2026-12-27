@@ -646,6 +646,9 @@ static int goodix_check_cfg(struct goodix_ts_data *ts, const u8 *cfg, int len)
 /**
  * goodix_send_cfg - Write fw config to device
  *
+ * The controller stores what it is sent in flash. With goodix,keep-config this
+ * does nothing, so nothing in the driver can replace the stored config.
+ *
  * @ts: goodix_ts_data pointer
  * @cfg: config firmware to write to device
  * @len: config data length
@@ -653,6 +656,9 @@ static int goodix_check_cfg(struct goodix_ts_data *ts, const u8 *cfg, int len)
 int goodix_send_cfg(struct goodix_ts_data *ts, const u8 *cfg, int len)
 {
 	int error;
+
+	if (ts->keep_cfg)
+		return 0;
 
 	error = goodix_check_cfg(ts, cfg, len);
 	if (error)
@@ -1327,6 +1333,8 @@ static int goodix_ts_probe(struct i2c_client *client)
 	i2c_set_clientdata(client, ts);
 	init_completion(&ts->firmware_loading_complete);
 	ts->contact_size = GOODIX_CONTACT_SIZE;
+	ts->keep_cfg = device_property_read_bool(&client->dev,
+						 "goodix,keep-config");
 
 	error = goodix_get_gpio_config(ts);
 	if (error)
@@ -1384,6 +1392,9 @@ reset:
 		return error;
 
 	ts->chip = goodix_get_chip_data(ts->id);
+
+	if (ts->keep_cfg)
+		ts->load_cfg_from_disk = false;
 
 	if (ts->load_cfg_from_disk) {
 		/* update device config */
