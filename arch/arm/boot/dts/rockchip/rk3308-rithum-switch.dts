@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Rithum Switch (rs): 256MB RAM, no Ethernet, RS485 or speaker.
+ */
+
+/dts-v1/;
+
+#include "rk3308-rithum-switch.dtsi"
+
+/ {
+	model = "Rithum Switch";
+	compatible = "rithum,switch", "rockchip,rk3308";
+
+	aliases {
+		/delete-property/ serial0;
+	};
+};
+
+&pinctrl {
+	panel {
+		lcd_pwr: lcd-pwr {
+			rockchip,pins = <2 RK_PA1 RK_FUNC_GPIO &pcfg_pull_down>;
+		};
+	};
+};
+
+&vcc_lcd {
+	gpio = <&gpio2 RK_PA1 GPIO_ACTIVE_LOW>;
+};

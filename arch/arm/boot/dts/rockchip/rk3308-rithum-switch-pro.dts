@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Rithum Switch Pro (rsp): 512MB RAM, USB Ethernet, RS485, speaker.
+ */
+
+/dts-v1/;
+
+#include "rk3308-rithum-switch.dtsi"
+
+/ {
+	model = "Rithum Switch Pro";
+	compatible = "rithum,switch-pro", "rockchip,rk3308";
+
+	aliases {
+		ethernet0 = &ethernet;
+	};
+
+	speaker_amp: audio-amplifier {
+		compatible = "simple-audio-amplifier";
+		enable-gpios = <&gpio0 RK_PA5 GPIO_ACTIVE_HIGH>;
+		sound-name-prefix = "Speaker Amplifier";
+		startup-delay-us = <200000>;
+	};
+};
+
+&pinctrl {
+	panel {
+		lcd_pwr: lcd-pwr {
+			rockchip,pins = <3 RK_PA7 RK_FUNC_GPIO &pcfg_pull_down>;
+		};
+	};
+
+	rmii {
+		rmii_drv: rmii-drv {
+			rockchip,pins = <0 RK_PC2 RK_FUNC_GPIO &pcfg_pull_down>;
+		};
+	};
+};
+
+&sound {
+	simple-audio-card,aux-devs = <&speaker_amp>;
+	simple-audio-card,widgets =
+		"Microphone", "Internal Mic",
+		"Speaker", "Speaker";
+	simple-audio-card,routing =
+		"MIC7", "Internal Mic",
+		"MIC8", "Internal Mic",
+		"Internal Mic", "MICBIAS1",
+		"Internal Mic", "MICBIAS2",
+		"Speaker Amplifier INL", "LINEOUT_L",
+		"Speaker Amplifier INR", "LINEOUT_R",
+		"Speaker", "Speaker Amplifier OUTL",
+		"Speaker", "Speaker Amplifier OUTR";
+};
+
+/* RS485. */
+&uart0 {
+	pinctrl-0 = <&uart0_xfer>;
+	status = "okay";
+};
+
+/* The RTL8152. ethernet0 names its interface, where u-boot puts the MAC. */
+&usb_host_ehci {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	ethernet@1 {
+		compatible = "usbbda,8152";
+		reg = <1>;
+		#address-cells = <2>;
+		#size-cells = <0>;
+
+		ethernet: interface@0 {
+			compatible = "usbifbda,8152.config1.0";
+			reg = <0 1>;
+		};
+	};
+};
+
+/* The Ethernet reference clock pin is held low while the adapter powers up. */
+&vbus_host {
+	pinctrl-0 = <&usb_drv &rmii_drv>;
+};
+
+&vcc_lcd {
+	gpio = <&gpio3 RK_PA7 GPIO_ACTIVE_LOW>;
+};

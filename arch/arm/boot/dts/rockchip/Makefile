@@ -45,4 +45,8 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
 	rk3288-veyron-pinky.dtb \
 	rk3288-veyron-speedy.dtb \
 	rk3288-veyron-tiger.dtb \
-	rk3288-vyasa.dtb
+	rk3288-vyasa.dtb \
+	rk3308-rithum-switch.dtb \
+	rk3308-rithum-switch-bench.dtb \
+	rk3308-rithum-switch-pro.dtb \
+	rk3308-rithum-switch-pro-bench.dtb

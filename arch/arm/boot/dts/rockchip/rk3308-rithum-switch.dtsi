@@ -1,0 +1,414 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Rithum Switch family: what the Rithum Switch (rs) and Rithum Switch Pro
+ * (rsp) share.
+ *
+ * The humidity sensors at address 0x38 on i2c1 and i2c2 are read from
+ * userspace through i2c-dev, so they have no nodes here.
+ */
+
+#include <dt-bindings/input/input.h>
+#include "arm64/rockchip/rk3308.dtsi"
+
+/ {
+	aliases {
+		mmc0 = &sdmmc;
+		mmc1 = &sdio;
+		wifi0 = &wifi;
+		/* Controllers no variant uses. */
+		/delete-property/ i2c0;
+		/delete-property/ i2c3;
+		/delete-property/ serial1;
+		/delete-property/ serial3;
+		/delete-property/ spi0;
+		/delete-property/ spi1;
+		/delete-property/ spi2;
+	};
+
+	chosen {
+		bootargs = "console=ttynull root=PARTUUID=614e0000-0000 rootfstype=squashfs rootwait snd_aloop.index=7 snd_aloop.use_raw_jiffies=1";
+	};
+
+	adc-keys {
+		compatible = "adc-keys";
+		io-channels = <&saradc 1>;
+		io-channel-names = "buttons";
+		autorepeat;
+		keyup-threshold-microvolt = <1800000>;
+		poll-interval = <100>;
+
+		button-power {
+			label = "Key Power";
+			linux,code = <KEY_POWER>;
+			press-threshold-microvolt = <18000>;
+		};
+	};
+
+	/* 2048 steps, so that a fade has enough of them at its dim end. */
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm1 0 25000 0>;
+		brightness-levels = <0 2047>;
+		num-interpolated-steps = <2047>;
+		default-brightness-level = <2047>;
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/* At the address u-boot and the 6.12 kernel use. */
+		ramoops@30000 {
+			compatible = "ramoops";
+			reg = <0x0 0x30000 0x0 0x20000>;
+			record-size = <0x10000>;
+			console-size = <0x10000>;
+			ecc-size = <16>;
+		};
+	};
+
+	/* Both have two microphones; the speaker is the Pro's. */
+	sound: sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "rockchip,rk3308-acodec";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,widgets =
+			"Microphone", "Internal Mic";
+		simple-audio-card,routing =
+			"MIC7", "Internal Mic",
+			"MIC8", "Internal Mic",
+			"Internal Mic", "MICBIAS1",
+			"Internal Mic", "MICBIAS2";
+
+		simple-audio-card,cpu {
+			sound-dai = <&i2s_8ch_2>;
+		};
+
+		simple-audio-card,codec {
+			sound-dai = <&codec>;
+		};
+	};
+
+	/* The panel controller's command bus. */
+	spi {
+		compatible = "spi-gpio";
+		pinctrl-names = "default";
+		pinctrl-0 = <&panel_spi>;
+		sck-gpios = <&gpio1 RK_PD0 GPIO_ACTIVE_HIGH>;
+		mosi-gpios = <&gpio1 RK_PC7 GPIO_ACTIVE_HIGH>;
+		cs-gpios = <&gpio1 RK_PD1 GPIO_ACTIVE_LOW>;
+		num-chipselects = <1>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		panel@0 {
+			compatible = "rithum,switch-panel", "sitronix,st7701";
+			reg = <0>;
+			backlight = <&backlight>;
+			IOVCC-supply = <&vcc_io>;
+			VCC-supply = <&vcc_lcd>;
+			reset-gpios = <&gpio0 RK_PC4 GPIO_ACTIVE_HIGH>;
+			spi-cpha;
+			spi-cpol;
+			spi-max-frequency = <50000>;
+
+			port {
+				panel_in_vop: endpoint {
+					remote-endpoint = <&vop_out_panel>;
+				};
+			};
+		};
+	};
+
+	sdio_pwrseq: sdio-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_enable_h>;
+		reset-gpios = <&gpio0 RK_PA2 GPIO_ACTIVE_LOW>;
+	};
+
+	vcc_io: regulator-vcc-io {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_io";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+	};
+
+	vcc_1v8: regulator-vcc-1v8 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_1v8";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		vin-supply = <&vcc_io>;
+	};
+
+	/* Its GPIO differs between the boards. */
+	vcc_lcd: regulator-vcc-lcd {
+		compatible = "regulator-fixed";
+		pinctrl-names = "default";
+		pinctrl-0 = <&lcd_pwr>;
+		regulator-name = "vcc_lcd";
+		regulator-boot-on;
+	};
+
+	vcc_sd: regulator-vcc-sd {
+		compatible = "regulator-fixed";
+		gpio = <&gpio4 RK_PD6 GPIO_ACTIVE_LOW>;
+		regulator-name = "vcc_sd";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+	};
+
+	/* The USB hub and, on the Pro, the Ethernet adapter behind it. */
+	vbus_host: regulator-vbus-host {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio0 RK_PC5 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&usb_drv>;
+		regulator-name = "vbus_host";
+		regulator-boot-on;
+		startup-delay-us = <100000>;
+	};
+
+	vdd_core: regulator-vdd-core {
+		compatible = "pwm-regulator";
+		pwms = <&pwm0 0 5000 1>;
+		regulator-name = "vdd_core";
+		regulator-min-microvolt = <827000>;
+		regulator-max-microvolt = <1340000>;
+		regulator-settling-time-up-us = <250>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+};
+
+&codec {
+	/* The microphones are on group 3, and a stereo stream uses the first. */
+	rockchip,adc-grps-route = <3 2 1 0>;
+	rockchip,micbias-avdd-percent = <85>;
+	status = "okay";
+};
+
+&cpu0 {
+	cpu-supply = <&vdd_core>;
+};
+
+&display_subsystem {
+	status = "okay";
+};
+
+&gpio0 {
+	/* The unused headphone output's amplifier. */
+	hp-ctl-hog {
+		gpio-hog;
+		gpios = <RK_PA1 GPIO_ACTIVE_HIGH>;
+		output-low;
+		line-name = "hp-ctl";
+	};
+};
+
+&i2c1 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	touchscreen@5d {
+		compatible = "goodix,gt911";
+		reg = <0x5d>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PA6 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&touch_int>;
+		irq-gpios = <&gpio0 RK_PA6 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio0 RK_PA7 GPIO_ACTIVE_HIGH>;
+		/* A generic config written over the panel's leaves no touch. */
+		goodix,keep-config;
+	};
+};
+
+&i2c2 {
+	clock-frequency = <400000>;
+	status = "okay";
+};
+
+&io_domains {
+	vccio0-supply = <&vcc_io>;
+	vccio1-supply = <&vcc_io>;
+	vccio2-supply = <&vcc_1v8>;
+	vccio3-supply = <&vcc_io>;
+	vccio4-supply = <&vcc_1v8>;
+	vccio5-supply = <&vcc_io>;
+	status = "okay";
+};
+
+&pinctrl {
+	pinctrl-names = "default";
+	pinctrl-0 = <&rtc_32k>;
+
+	panel {
+		panel_spi: panel-spi {
+			rockchip,pins = <1 RK_PC7 RK_FUNC_GPIO &pcfg_pull_none>,
+					<1 RK_PD0 RK_FUNC_GPIO &pcfg_pull_none>,
+					<1 RK_PD1 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	sdio-pwrseq {
+		wifi_enable_h: wifi-enable-h {
+			rockchip,pins = <0 RK_PA2 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	touchscreen {
+		touch_int: touch-int {
+			rockchip,pins = <0 RK_PA6 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	usb {
+		usb_drv: usb-drv {
+			rockchip,pins = <0 RK_PC5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+&pwm0 {
+	pinctrl-0 = <&pwm0_pin_pull_down>;
+	status = "okay";
+};
+
+&pwm1 {
+	status = "okay";
+};
+
+&saradc {
+	vref-supply = <&vcc_1v8>;
+	status = "okay";
+};
+
+&sdio {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	cap-sd-highspeed;
+	cap-sdio-irq;
+	keep-power-in-suspend;
+	max-frequency = <110000000>;
+	mmc-pwrseq = <&sdio_pwrseq>;
+	no-mmc;
+	no-sd;
+	non-removable;
+	sd-uhs-sdr104;
+	vqmmc-supply = <&vcc_1v8>;
+	status = "okay";
+
+	wifi: wifi@1 {
+		reg = <1>;
+	};
+};
+
+/*
+ * The upper data lines share pins with the serial console, so a board file
+ * with the console on takes the card down to one bit.
+ */
+&sdmmc {
+	bus-width = <4>;
+	cap-mmc-highspeed;
+	cap-sd-highspeed;
+	card-detect-delay = <300>;
+	no-mmc;
+	no-sdio;
+	vmmc-supply = <&vcc_sd>;
+	status = "okay";
+};
+
+/* SPI NAND, driven by the SFTL (CONFIG_RK_SFTL). */
+&sfc {
+	assigned-clocks = <&cru SCLK_SFC>;
+	assigned-clock-rates = <100000000>;
+	status = "okay";
+};
+
+&tsadc {
+	rockchip,hw-tshut-mode = <0>; /* reset through the CRU */
+	rockchip,hw-tshut-polarity = <0>;
+	status = "okay";
+};
+
+&u2phy {
+	status = "okay";
+};
+
+&u2phy_host {
+	phy-supply = <&vbus_host>;
+	status = "okay";
+};
+
+/*
+ * The board supplies VBUS on external power, and on USB power pulling the
+ * cable turns the unit off, so VBUS says nothing about the cable.
+ */
+&u2phy_otg {
+	rockchip,vbus-always-on;
+	status = "okay";
+};
+
+&uart4 {
+	uart-has-rtscts;
+	status = "okay";
+
+	bluetooth {
+		compatible = "realtek,rtl8723ds-bt";
+		device-wake-gpios = <&gpio4 RK_PB2 GPIO_ACTIVE_HIGH>;
+		enable-gpios = <&gpio4 RK_PB3 GPIO_ACTIVE_HIGH>;
+		host-wake-gpios = <&gpio4 RK_PB4 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/* The ADB port, with no ID signal to tell the core which role to take. */
+&usb20_otg {
+	dr_mode = "peripheral";
+	snps,frame-stall-reconnect;
+	status = "okay";
+};
+
+&usb_host_ehci {
+	status = "okay";
+};
+
+&usb_host_ohci {
+	status = "okay";
+};
+
+&i2s_8ch_2 {
+	#sound-dai-cells = <0>;
+	status = "okay";
+};
+
+&vop {
+	pinctrl-names = "default";
+	pinctrl-0 = <&lcdc_rgb666>;
+	status = "okay";
+};
+
+&vop_out {
+	vop_out_panel: endpoint {
+		remote-endpoint = <&panel_in_vop>;
+	};
+};
+
+&wdt {
+	/* Read back from the hardware: 1 << (16 + n) ticks. */
+	snps,watchdog-tops = <
+		0x00010000 0x00020000 0x00040000 0x00080000
+		0x00100000 0x00200000 0x00400000 0x00800000
+		0x01000000 0x02000000 0x04000000 0x08000000
+		0x10000000 0x20000000 0x40000000 0x80000000
+	>;
+	status = "okay";
+};
