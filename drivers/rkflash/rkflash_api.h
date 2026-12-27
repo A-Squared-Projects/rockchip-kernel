@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+
+/* Copyright (c) 2018 Rockchip Electronics Co., Ltd. */
+
+#ifndef __RK_FLASH_API_H
+#define __RK_FLASH_API_H
+
+#include "sfc_nand.h"
+
+enum flash_con_type {
+	FLASH_CON_TYPE_NANDC = 0,
+	FLASH_CON_TYPE_SFC,
+	FLASH_CON_TYPE_MAX,
+};
+
+enum flash_type {
+	FLASH_TYPE_NANDC_NAND = 0,
+	FLASH_TYPE_SFC_NOR,
+	FLASH_TYPE_SFC_NAND,
+	FLASH_TYPE_MAX,
+};
+
+struct flash_boot_ops {
+	int (*init)(void __iomem *reg_addr);
+	int (*read)(u32 sec, u32 n_sec, void *p_data);
+	int (*write)(u32 sec, u32 n_sec, void *p_data);
+	u32 (*get_capacity)(void);
+	void (*deinit)(void);
+	int (*resume)(void __iomem *reg_addr);
+	int (*vendor_read)(u32 sec, u32 n_sec, void *p_data);
+	int (*vendor_write)(u32 sec, u32 n_sec, void *p_data);
+	int (*gc)(void);
+	int (*discard)(u32 sec, u32 n_sec);
+};
+
+extern struct SFNAND_DEV *sfnand_dev;
+extern const struct flash_boot_ops sfc_nand_ops;
+
+#endif

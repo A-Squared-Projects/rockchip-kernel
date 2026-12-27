@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0
+
+config RK_SFTL
+	bool "Rockchip SFTL on SPI NAND"
+	depends on ARCH_ROCKCHIP && ARM && THUMB2_KERNEL && BLOCK && OF
+	depends on SPI_ROCKCHIP_SFC != y
+	help
+	  Rockchip's flash translation layer for SPI NAND on the serial flash
+	  controller. It presents the NAND as the block device rkflash0 and
+	  provides the vendor storage items (serial number, MAC addresses).
+
+	  The translation layer is a prebuilt Thumb-2 assembly file. It drives
+	  the same controller as SPI_ROCKCHIP_SFC, so only one can be used.
