@@ -201,6 +201,8 @@ struct rockchip_usb2phy_cfg {
  * @chg_work: charge detect work.
  * @otg_sm_work: OTG state machine work.
  * @sm_work: HOST state machine work.
+ * @vbus_always_on: VBUS is present whenever the board runs, so the otg port
+ *		    does no VBUS or charger detection.
  * @port_cfg: port register configuration, assigned by driver data.
  * @event_nb: hold event notification callback.
  * @state: define OTG enumeration states before device reset.
@@ -212,6 +214,7 @@ struct rockchip_usb2phy_port {
 	bool		suspended;
 	bool		vbus_attached;
 	bool            host_disconnect;
+	bool		vbus_always_on;
 	int		bvalid_irq;
 	int		id_irq;
 	int		ls_irq;
@@ -502,6 +505,13 @@ static int rockchip_usb2phy_enable_host_disc_irq(struct rockchip_usb2phy *rphy,
 	return property_enable(rphy->grf, &rport->port_cfg->disrise_en, en);
 }
 
+/* Whether the otg port follows its VBUS and ID signals. */
+static bool rockchip_usb2phy_otg_detect(struct rockchip_usb2phy_port *rport)
+{
+	return rport->mode != USB_DR_MODE_HOST &&
+	       rport->mode != USB_DR_MODE_UNKNOWN && !rport->vbus_always_on;
+}
+
 static int rockchip_usb2phy_init(struct phy *phy)
 {
 	struct rockchip_usb2phy_port *rport = phy_get_drvdata(phy);
@@ -511,8 +521,7 @@ static int rockchip_usb2phy_init(struct phy *phy)
 	mutex_lock(&rport->mutex);
 
 	if (rport->port_id == USB2PHY_PORT_OTG) {
-		if (rport->mode != USB_DR_MODE_HOST &&
-		    rport->mode != USB_DR_MODE_UNKNOWN) {
+		if (rockchip_usb2phy_otg_detect(rport)) {
 			/* clear bvalid status and enable bvalid detect irq */
 			ret = property_enable(rphy->grf,
 					      &rport->port_cfg->bvalid_det_clr,
@@ -652,8 +661,7 @@ static int rockchip_usb2phy_exit(struct phy *phy)
 	struct rockchip_usb2phy_port *rport = phy_get_drvdata(phy);
 
 	if (rport->port_id == USB2PHY_PORT_OTG &&
-	    rport->mode != USB_DR_MODE_HOST &&
-	    rport->mode != USB_DR_MODE_UNKNOWN) {
+	    rockchip_usb2phy_otg_detect(rport)) {
 		cancel_delayed_work_sync(&rport->otg_sm_work);
 		cancel_delayed_work_sync(&rport->chg_work);
 	} else if (rport->port_id == USB2PHY_PORT_HOST)
@@ -1145,8 +1153,7 @@ static irqreturn_t rockchip_usb2phy_irq(int irq, void *data)
 
 		switch (rport->port_id) {
 		case USB2PHY_PORT_OTG:
-			if (rport->mode != USB_DR_MODE_HOST &&
-			    rport->mode != USB_DR_MODE_UNKNOWN)
+			if (rockchip_usb2phy_otg_detect(rport))
 				ret |= rockchip_usb2phy_otg_mux_irq(irq, rport);
 			break;
 		case USB2PHY_PORT_HOST:
@@ -1309,8 +1316,9 @@ static int rockchip_usb2phy_otg_port_init(struct rockchip_usb2phy *rphy,
 	mutex_init(&rport->mutex);
 
 	rport->mode = of_usb_get_dr_mode_by_phy(child_np, -1);
-	if (rport->mode == USB_DR_MODE_HOST ||
-	    rport->mode == USB_DR_MODE_UNKNOWN) {
+	rport->vbus_always_on = of_property_read_bool(child_np,
+						      "rockchip,vbus-always-on");
+	if (!rockchip_usb2phy_otg_detect(rport)) {
 		ret = 0;
 		goto out;
 	}

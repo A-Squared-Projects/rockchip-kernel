@@ -137,6 +137,12 @@ properties:
           Phandle to a regulator that provides power to VBUS.
           See ./phy-bindings.txt for details.
 
+      rockchip,vbus-always-on:
+        type: boolean
+        description:
+          VBUS is present on this port whenever the board runs, so it says
+          nothing about a cable. The port does no VBUS or charger detection.
+
     required:
       - "#phy-cells"
 
