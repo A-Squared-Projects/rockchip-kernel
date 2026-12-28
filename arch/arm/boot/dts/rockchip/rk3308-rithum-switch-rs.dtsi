@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * Rithum Switch (rs) board-specific overrides: 256MB RAM, no Ethernet,
- * RS485 port unpopulated. #include'd by both the production and bench
+ * Rithum Switch (rs) board-specific overrides: 256MB RAM, no Ethernet, no
+ * speaker, RS485 port unpopulated. #include'd by both the production and bench
  * top-level .dts files for this variant, after rk3308-rithum-switch.dtsi
  * and the model/compatible block.
  */
@@ -32,4 +32,13 @@
 		/delete-property/ ethernet0;
 		/delete-property/ serial0;
 	};
+};
+
+/*
+ * Microphones but no speaker. rk3308.dtsi and the voice module both give the
+ * codec an amplifier to switch, under two spellings.
+ */
+&acodec {
+	/delete-property/ spk-ctl-gpios;
+	/delete-property/ spk_ctl-gpios;
 };
