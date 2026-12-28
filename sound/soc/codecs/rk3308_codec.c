@@ -770,6 +770,36 @@ static int rk3308_codec_initialize(struct rk3308_codec_priv *rk3308)
 	return 0;
 }
 
+static int rk3308_codec_set_micbias_level(struct rk3308_codec_priv *rk3308)
+{
+	struct device_node *np = rk3308->dev->of_node;
+	u32 percent;
+	u32 mult;
+	int err;
+
+	err = of_property_read_u32(np, "rockchip,micbias-avdd-percent", &percent);
+	if (err == -EINVAL)
+		return 0;
+	if (err)
+		return dev_err_probe(rk3308->dev, err,
+				     "Error reading 'rockchip,micbias-avdd-percent'\n");
+
+	/* Convert percent to register value, linerarly (50% -> 0, 5% step = +1) */
+	mult = (percent - 50) / 5;
+
+	/* Check range and that the percent was an exact value allowed */
+	if (mult > RK3308_ADC_LEVEL_RANGE_MICBIAS_MAX || mult * 5 + 50 != percent)
+		return dev_err_probe(rk3308->dev, -EINVAL,
+				     "Invalid value %u for 'rockchip,micbias-avdd-percent'\n",
+				     percent);
+
+	regmap_update_bits(rk3308->regmap, RK3308_ADC_ANA_CON07(0),
+			   RK3308_ADC_LEVEL_RANGE_MICBIAS_MSK,
+			   mult << RK3308_ADC_LEVEL_RANGE_MICBIAS_SFT);
+
+	return 0;
+}
+
 static int rk3308_codec_probe(struct snd_soc_component *component)
 {
 	struct rk3308_codec_priv *rk3308 = snd_soc_component_get_drvdata(component);
@@ -779,7 +809,7 @@ static int rk3308_codec_probe(struct snd_soc_component *component)
 	rk3308_codec_reset(component);
 	rk3308_codec_initialize(rk3308);
 
-	return 0;
+	return rk3308_codec_set_micbias_level(rk3308);
 }
 
 static int rk3308_codec_set_bias_level(struct snd_soc_component *component,
@@ -867,36 +897,6 @@ static int rk3308_codec_get_version(struct rk3308_codec_priv *rk3308)
 	return 0;
 }
 
-static int rk3308_codec_set_micbias_level(struct rk3308_codec_priv *rk3308)
-{
-	struct device_node *np = rk3308->dev->of_node;
-	u32 percent;
-	u32 mult;
-	int err;
-
-	err = of_property_read_u32(np, "rockchip,micbias-avdd-percent", &percent);
-	if (err == -EINVAL)
-		return 0;
-	if (err)
-		return dev_err_probe(rk3308->dev, err,
-				     "Error reading 'rockchip,micbias-avdd-percent'\n");
-
-	/* Convert percent to register value, linerarly (50% -> 0, 5% step = +1) */
-	mult = (percent - 50) / 5;
-
-	/* Check range and that the percent was an exact value allowed */
-	if (mult > RK3308_ADC_LEVEL_RANGE_MICBIAS_MAX || mult * 5 + 50 != percent)
-		return dev_err_probe(rk3308->dev, -EINVAL,
-				     "Invalid value %u for 'rockchip,micbias-avdd-percent'\n",
-				     percent);
-
-	regmap_update_bits(rk3308->regmap, RK3308_ADC_ANA_CON07(0),
-			   RK3308_ADC_LEVEL_RANGE_MICBIAS_MSK,
-			   mult << RK3308_ADC_LEVEL_RANGE_MICBIAS_SFT);
-
-	return 0;
-}
-
 static int rk3308_codec_platform_probe(struct platform_device *pdev)
 {
 	struct device_node *np = pdev->dev.of_node;
@@ -941,10 +941,6 @@ static int rk3308_codec_platform_probe(struct platform_device *pdev)
 				     "Failed to init regmap\n");
 
 	platform_set_drvdata(pdev, rk3308);
-
-	err = rk3308_codec_set_micbias_level(rk3308);
-	if (err)
-		return err;
 
 	err = devm_snd_soc_register_component(dev, &rk3308_codec_component_driver,
 					      &rk3308_codec_dai_driver, 1);
