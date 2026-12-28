@@ -262,6 +262,31 @@
 };
 
 /*
+ * Also from the voice module, and with no driver or user here: the VAD, the
+ * I2S port and dummy codec behind the bluetooth card, DDR frequency scaling
+ * and the timer RTC.
+ */
+&vad {
+	status = "disabled";
+};
+
+&i2s_2ch_0 {
+	status = "disabled";
+};
+
+&dummy_codec {
+	status = "disabled";
+};
+
+&dmc {
+	status = "disabled";
+};
+
+&rk_timer_rtc {
+	status = "disabled";
+};
+
+/*
  * The kernel's SPDIF driver was dropped (no SPDIF output on this board), but
  * the inherited voice-module mainboard leaves spdif_tx + its spdif-tx-sound
  * simple-audio-card enabled, so both fail to probe ("could not get
