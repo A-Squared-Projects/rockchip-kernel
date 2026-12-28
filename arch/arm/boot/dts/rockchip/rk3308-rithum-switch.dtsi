@@ -53,6 +53,13 @@
 		default-brightness-level = <2047>;
 	};
 
+	firmware {
+		optee {
+			compatible = "linaro,optee-tz";
+			method = "smc";
+		};
+	};
+
 	reserved-memory {
 		#address-cells = <2>;
 		#size-cells = <2>;
@@ -65,6 +72,12 @@
 			record-size = <0x10000>;
 			console-size = <0x10000>;
 			ecc-size = <16>;
+		};
+
+		/* OP-TEE, where the firmware has it: its core, then its shared memory. */
+		optee@200000 {
+			reg = <0x0 0x200000 0x0 0x400000>;
+			no-map;
 		};
 	};
 
