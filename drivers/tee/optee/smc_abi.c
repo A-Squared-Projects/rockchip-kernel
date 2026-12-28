@@ -14,6 +14,7 @@
 #include <linux/io.h>
 #include <linux/irqdomain.h>
 #include <linux/kernel.h>
+#include <linux/kexec.h>
 #include <linux/mm.h>
 #include <linux/module.h>
 #include <linux/of.h>
@@ -1541,6 +1542,16 @@ static void optee_smc_remove(struct platform_device *pdev)
 static void optee_shutdown(struct platform_device *pdev)
 {
 	struct optee *optee = platform_get_drvdata(pdev);
+
+	/*
+	 * Only a kernel started by kexec could inherit secure world's
+	 * references to our pages: any other reboot resets secure world too.
+	 * Without that need, leave the cache alone, as a client still exiting
+	 * can be using what is handed back here, or keep secure world busy for
+	 * good.
+	 */
+	if (!kexec_in_progress)
+		return;
 
 	if (!optee->rpc_param_count)
 		optee_disable_shm_cache(optee);
