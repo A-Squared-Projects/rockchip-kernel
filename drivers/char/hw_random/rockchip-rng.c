@@ -358,6 +358,14 @@ out:
 	return (ret < 0) ? ret : to_read;
 }
 
+static const struct rk_rng_soc_data rk3308_soc_data = {
+	.rk_rng_init = rk3568_rng_init,
+	.rk_rng_read = rk3568_rng_read,
+	.rk_rng_cleanup = rk3568_rng_cleanup,
+	.quality = 850,
+	.reset_optional = false,
+};
+
 static const struct rk_rng_soc_data rk3568_soc_data = {
 	.rk_rng_init = rk3568_rng_init,
 	.rk_rng_read = rk3568_rng_read,
@@ -465,6 +473,7 @@ static const struct dev_pm_ops rk_rng_pm_ops = {
 };
 
 static const struct of_device_id rk_rng_dt_match[] = {
+	{ .compatible = "rockchip,rk3308-rng", .data = (void *)&rk3308_soc_data },
 	{ .compatible = "rockchip,rk3568-rng", .data = (void *)&rk3568_soc_data },
 	{ .compatible = "rockchip,rk3576-rng", .data = (void *)&rk3576_soc_data },
 	{ .compatible = "rockchip,rk3588-rng", .data = (void *)&rk3588_soc_data },
