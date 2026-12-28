@@ -694,6 +694,17 @@
 		};
 	};
 
+	rng: rng@ff2f0000 {
+		compatible = "rockchip,rk3308-rng";
+		reg = <0x0 0xff2f0000 0x0 0x4000>;
+		clocks = <&cru SCLK_CRYPTO>, <&cru HCLK_CRYPTO>,
+			 <&cru ACLK_CRYPTO>, <&cru SCLK_CRYPTO_APK>;
+		clock-names = "core", "ahb", "axi", "apk";
+		assigned-clocks = <&cru SCLK_CRYPTO>;
+		assigned-clock-rates = <150000000>;
+		resets = <&cru SRST_CRYPTO>;
+	};
+
 	/*
 	 * - can be clock producer or consumer
 	 * - up to 8 capture channels and 2 playback channels
