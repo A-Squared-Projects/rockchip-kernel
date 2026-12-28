@@ -4,9 +4,11 @@
 $id: http://devicetree.org/schemas/rng/rockchip,rk3568-rng.yaml#
 $schema: http://devicetree.org/meta-schemas/core.yaml#
 
-title: Rockchip RK3568 TRNG
+title: Rockchip RK3308/RK3568 TRNG
 
-description: True Random Number Generator on Rockchip RK3568 SoC
+description:
+  True Random Number Generator on Rockchip RK3308 and RK3568 SoCs. The RK3308's
+  is part of its crypto block, and needs that block's clocks.
 
 maintainers:
   - Aurelien Jarno <aurelien@aurel32.net>
@@ -15,20 +17,27 @@ maintainers:
 properties:
   compatible:
     enum:
+      - rockchip,rk3308-rng
       - rockchip,rk3568-rng
 
   reg:
     maxItems: 1
 
   clocks:
+    minItems: 2
     items:
       - description: TRNG clock
       - description: TRNG AHB clock
+      - description: Crypto block AXI clock
+      - description: Crypto block public key clock
 
   clock-names:
+    minItems: 2
     items:
       - const: core
       - const: ahb
+      - const: axi
+      - const: apk
 
   resets:
     maxItems: 1
@@ -39,6 +48,25 @@ required:
   - clocks
   - clock-names
   - resets
+
+allOf:
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3308-rng
+    then:
+      properties:
+        clocks:
+          minItems: 4
+        clock-names:
+          minItems: 4
+    else:
+      properties:
+        clocks:
+          maxItems: 2
+        clock-names:
+          maxItems: 2
 
 additionalProperties: false
 
